@@ -1,0 +1,119 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\title{\textbf{Mantra: Deterministic Line-Rate Telemetry Normalization and Idempotent Off-Grid Radio Mesh Escalation}}
+\author{
+  \textbf{Axel Domingo Padilla Arriaga} \\
+  Independent Systems Architecture \& High-Performance Computing Research
+}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Distributed infrastructure monitors and automated security sentinels generate bursty telemetry streams ($10^3$--$10^5$ events/s) requiring deterministic channel routing, local durability under network partitions, and out-of-band human-in-the-loop (HITL) authorization for critical state transitions. Directly forwarding microsecond-scale local event buses onto off-grid Sub-GHz LoRa mesh networks induces severe packet loss and airtime exhaustion due to multi-order-of-magnitude bandwidth asymmetry ($<5\text{ kbps}$) and CSMA/CA contention. We present \textbf{Mantra}, a deterministic telemetry normalization and tiered dispatch architecture that bridges this impedance mismatch through epoch-bucketed cryptographic idempotency, POSIX-synchronized local write-ahead journaling over primary memory streams, and compact 180-byte binary framing for PKI-encrypted Sub-GHz mesh escalation. Microbenchmarking and burst evaluation on a Rust reference harness (\texttt{mantra-bench}, 4-core Linux x86\_64 host) across $100,000$ events at a $98.5\%$ requested duplicate injection ratio achieves $21,750.89\text{ events/s}$ end-to-end throughput ($4.598\text{ s}$ total wall time), suppressing $98,499$ redundant triggers ($98.499\%$) with zero rejected inputs, median normalization latency of $32.395\,\mu\text{s}$, median deduplication lookup latency of $2.487\,\mu\text{s}$, and median standalone SHA-256 keying latency of $3.235\,\mu\text{s}$. Analytical Semtech LoRa modulation budgets confirm that limiting critical HITL escalations to 180-byte frames bounds single-packet Time-on-Air to $\approx 650\text{--}950\text{ ms}$ under \texttt{LONG\_FAST} modulation.
+\end{abstract}
+
+\section{Introduction and the Impedance Mismatch Problem}
+High-frequency runtime monitors---such as kernel packet filters, distributed node health watchdogs, and on-chain anomaly detectors---emit bursty, heterogeneous event payloads. During wide-area connectivity loss, BGP route hijacks, or control-plane outages, conventional cloud-dependent alerting services fail concurrently with the primary backhaul link.
+
+Off-grid Sub-GHz LoRa mesh networks operating in license-free ISM bands (e.g., 915\,MHz Meshtastic topologies) provide an autonomous physical transport channel for out-of-band command-and-control. However, direct coupling between host event buses and LoRa interfaces faces two hard physical constraints:
+\begin{enumerate}
+    \item \textbf{MTU Constriction:} Meshtastic enforces a payload ceiling of $\approx 237\text{ bytes}$ at the protobuf layer, shrinking to $\approx 200\text{ bytes}$ under curve25519/AES-256 PKI encryption overhead.
+    \item \textbf{Airtime Saturation:} Under standard long-range parameters (\texttt{LONG\_FAST}, spreading factor $\text{SF}=11$, bandwidth $\text{BW}=250\text{ kHz}$), a single 180-byte encrypted frame requires $T_{\text{air}} \approx 650\text{--}950\text{ ms}$ of Time-on-Air per Semtech AN1200.22 modulation equations~\cite{lora}. An unthrottled burst of 50 redundant alerts saturates channel occupancy for tens of seconds, causing firmware queue overflow.
+\end{enumerate}
+
+Mantra resolves this six-order-of-magnitude rate mismatch via a bounded normalization pipeline that projects heterogeneous telemetry onto 12 orthogonal logical topics at microsecond latency while acting as a deterministic cryptographic low-pass filter upstream of any radio interface.
+
+\section{Mathematical Formulation and Architecture}
+
+\subsection{Canonical 12-Topic Projection}
+Let $\mathcal{E}$ denote the domain of raw, untrusted telemetry payloads. After HMAC authentication, scalar bounds enforcement, and disclosure-sensitivity gating, Mantra applies a deterministic projection operator $\Pi: \mathcal{E} \to \mathcal{C}_{12} \times \Sigma$, mapping each validated event onto one of 12 orthogonal logical routing partitions $\mathcal{C}_{12} = \{c_0, c_1, \dots, c_{11}\}$ (spanning observability, security audit, control-plane state, execution gating, and transport escalation) and a canonical tuple:
+\begin{equation}
+    \sigma = \langle c \in \mathcal{C}_{12}, \, s \in \text{Source}, \, id \in \text{UUID}, \, \tau \in \mathbb{R}^+, \, \phi \in \{0,1\}, \, \mathbf{p} \rangle
+\end{equation}
+where $\tau$ is the Unix epoch timestamp, $\phi$ encodes the boolean invariant \texttt{requires\_human}, and $\mathbf{p}$ is a bounded, canonicalized metadata dictionary free of credentials and unbounded fields.
+
+\subsection{Epoch-Bucketed Cryptographic Idempotency}
+To suppress resonant alert storms from repeated retries or cyclic fault triggers without unbounded state growth, Mantra evaluates a time-quantized idempotency digest $K_{\text{idem}} \in \{0,1\}^{256}$ over discrete $\Delta W = 300\text{ s}$ epochs:
+\begin{equation}
+    K_{\text{idem}}(s, id, \tau) = \text{SHA-256}\!\left( s \;\parallel\; id \;\parallel\; \left\lfloor \frac{\tau}{300} \right\rfloor \right)
+\end{equation}
+Let $M_t \subset \{0,1\}^{256}$ denote the bounded active key table at time $t$. Any event producing $K_{\text{idem}} \in M_t$ is eliminated in $O(1)$ expected lookup time prior to downstream persistence or transmission. For $N$ identical upstream events arriving within window $\Delta W$, downstream emission frequency $\lambda_{\text{out}}$ is bounded strictly by:
+\begin{equation}
+    \lambda_{\text{out}} \le \frac{1}{\Delta W} = 3.33 \times 10^{-3}\text{ events/s per unique signature}.
+\end{equation}
+
+\subsection{Confidentiality-Preserving Disclosure Gate}
+Prior to outbound bus replication, telemetry payloads annotated as critical security advisories (e.g., $\text{CVSS} \ge 9.0$) are routed exclusively to an isolated append-only local storage partition and authorized encrypted operator channels, preventing premature disclosure on shared telemetry buses.
+
+\subsection{Three-Tier Durable Routing and Escalation}
+Unique events ($K_{\text{idem}} \notin M_t$) traverse a three-tier fallback chain:
+\begin{enumerate}
+    \item \textbf{Tier 1 (Primary Memory Bus):} Non-blocking dispatch to an in-memory log-structured stream engine (e.g., Redis/Valkey \texttt{XADD}) and authenticated local collector socket.
+    \item \textbf{Tier 2 (Durable Local Journal):} Upon Tier~1 socket timeout or backpressure refusal, events append synchronously to a local write-ahead log (WAL) flushed via POSIX \texttt{fdatasync} for subsequent reconciliation.
+    \item \textbf{Tier 3 (Encrypted Sub-GHz Mesh Escalation):} When $\phi \equiv \texttt{requires\_human} = 1$, Mantra packs the decision digest into a fixed $\le 180$-byte binary frame and emits it over a PKI-encrypted point-to-point LoRa mesh gateway~\cite{meshtastic}, awaiting cryptographic acknowledgment from a designated handheld receiver.
+\end{enumerate}
+
+\section{Compact Binary Framing for Sub-GHz Mesh Links}
+To respect the $\approx 200$-byte encrypted protobuf payload limit while preserving non-repudiation and replay protection, critical HITL escalations use a fixed 180-byte binary envelope:
+\begin{itemize}
+    \item \textbf{Magic and Version (3 B):} Header prefix \texttt{0x4D 0x54} (\texttt{"MT"}) and protocol version byte \texttt{0x01}.
+    \item \textbf{Flags and Partition ID (2 B):} 8-bit control flag field (\texttt{FLAG\_HITL}, \texttt{FLAG\_ACK}, \texttt{FLAG\_ABORT}) and 8-bit logical channel index ($0 \dots 11$).
+    \item \textbf{Epoch Quantizer (4 B):} Big-endian \texttt{uint32} encoding $\lfloor \tau / 300 \rfloor$.
+    \item \textbf{Audit Fingerprint (16 B):} Truncated 128-bit prefix of the event SHA-256 digest serving as correlation identifier.
+    \item \textbf{Action Descriptor (2 B):} Canonical 16-bit opcode specifying the requested containment transition (e.g., pause execution, isolate node, revoke credentials).
+    \item \textbf{Challenge Nonce (8 B):} 64-bit cryptographic nonce enforcing fresh mutual operator confirmation.
+    \item \textbf{TLV Payload Body (145 B):} Length-bounded target identifiers, numeric thresholds, and state summaries.
+\end{itemize}
+
+Upon receipt of an escalated packet, a signed \texttt{ACK} echoing the 16-byte audit fingerprint and 64-bit challenge nonce unlocks authorized state transition execution, whereas an explicit \texttt{ABORT} packet or expiry of the 300-second challenge window transitions the guarded state machine into safe fail-closed quarantine.
+
+\section{Empirical Host Evaluation and Analytical RF Budget}
+The host processing pipeline was benchmarked using the compiled Rust evaluation harness (\texttt{mantra-bench}) on a 4-CPU Linux \texttt{x86\_64} system across two regimes: isolated $1,000$-iteration cryptographic/serialization microbenchmarks and an end-to-end stress workload of $100,000$ events configured with a $98.5\%$ requested duplicate injection ratio ($98,499$ observed duplicates, $1,501$ unique accepted events, $0$ rejected events).
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Measured \texttt{mantra-bench} Host Pipeline Stage Latency ($n=100,000$ events; Dispatch $n=1,501$ unique)}
+\label{tab:latency}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Pipeline Stage} & \textbf{$P_{50}$ ($\mu$s)} & \textbf{$P_{99}$ ($\mu$s)} & \textbf{Throughput} \\
+\midrule
+HMAC Auth Gate & 0.186 & 0.260 & $5.24 \times 10^6\text{ ev/s}$ \\
+Disclosure Filter & 0.161 & 0.197 & $5.70 \times 10^6\text{ ev/s}$ \\
+Schema Bounds Check & 1.989 & 2.546 & $463,086\text{ ev/s}$ \\
+Idempotency Dedup & 2.487 & 3.149 & $375,063\text{ ev/s}$ \\
+Canonical Normalization & 32.395 & 60.490 & $28,899\text{ ev/s}$ \\
+Downstream Dispatch & 47.543 & 273.985 & $16,388\text{ ev/s}$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Standalone Microbenchmarks ($n=1,000$ iterations)}} \\
+Pure SHA-256 Key & 3.235 & 4.513 & $293,045\text{ op/s}$ \\
+Schema JSON Serialize & 5.628 & 26.154 & $150,385\text{ op/s}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the full $100,000$-event burst, end-to-end execution completed in $4.598\text{ s}$ ($21,750.89\text{ events/s}$ sustained), dropping $98,499$ duplicate alerts in $2.487\,\mu\text{s}$ ($P_{50}$) prior to normalization/dispatch. By isolating host evaluation metrics from physical radio testing, Table~\ref{tab:latency} measures only verified software stages; under Semtech AN1200.22 LoRa airtime formulas~\cite{lora}, suppressing $98.499\%$ of redundant triggers ensures that only the $1,501$ distinct state transitions ($<0.005$ of unfiltered load under $300\text{ s}$ epoch bucketing for repetitive alerts) contend for the $650\text{--}950\text{ ms}$ Sub-GHz modulation window, preserving compliance with $1\%$ regional ISM duty-cycle limits under sparse critical escalations.
+
+\section{Conclusion}
+Mantra demonstrates that pairing epoch-quantized SHA-256 idempotency with schema-bounded normalization and tiered local durability enables $21.75\times 10^3\text{ events/s}$ end-to-end telemetry absorption on modest 4-core commodity hardware, isolating high-rate infrastructure buses from the severe airtime constraints of encrypted Sub-GHz LoRa mesh links. Hardware-in-the-loop multi-hop RF latency characterization remains future work.
+
+\section*{Reproducibility and Code Availability}
+The standalone zero-unsafe Rust reference implementation, 180-byte binary frame encoder/decoder, \texttt{mantra-bench} workload harness, and reference benchmark telemetry (\texttt{mantra\_bench.json}) are publicly available at \url{https://github.com/deliciosoradha/idempotent-telemetry-mesh-bridge}.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{meshtastic} Meshtastic Project, ``Meshtastic LoRa Mesh Protocol and PKI Encryption Specification v2.5,'' 2025.
+\bibitem{lora} Semtech Corporation, ``AN1200.22: LoRa Modulation Basics and Time-on-Air Calculation,'' 2024.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,100 @@
+{
+  "harness": "mantra-bench",
+  "host": {
+    "arch": "x86_64",
+    "cpus": 4,
+    "os": "linux"
+  },
+  "microbench": {
+    "pure_sha256_key": {
+      "count": 1000,
+      "max_us": 32.296,
+      "mean_us": 3.412,
+      "p50_us": 3.235,
+      "p90_us": 3.413,
+      "p99_us": 4.513,
+      "throughput_per_sec": 293044.67260902654
+    },
+    "schema_json_serialize": {
+      "count": 1000,
+      "max_us": 260.728,
+      "mean_us": 6.649,
+      "p50_us": 5.628,
+      "p90_us": 6.177,
+      "p99_us": 26.154,
+      "throughput_per_sec": 150385.30218272234
+    }
+  },
+  "paper_reference_not_our_measurement": {
+    "burst_events": 100000,
+    "duplicate_injection_ratio": 0.985,
+    "http_forward_p50_us": 680.0,
+    "in_memory_dedup_hit_p50_us": 0.99,
+    "local_wal_write_p50_us": 27.17,
+    "note": "Values published in the Mantra paper (Table 1); shown for context only.",
+    "pure_sha256_key_p50_us": 13.04,
+    "schema_json_sort_p50_us": 88.7,
+    "valkey_xadd_p50_us": 240.0
+  },
+  "pipeline_stages": {
+    "auth": {
+      "count": 100000,
+      "max_us": 200.195,
+      "p50_us": 0.186,
+      "p90_us": 0.194,
+      "p99_us": 0.26,
+      "throughput_per_sec": 5238974.7871194985
+    },
+    "bounds": {
+      "count": 100000,
+      "max_us": 498.101,
+      "p50_us": 1.989,
+      "p90_us": 2.141,
+      "p99_us": 2.546,
+      "throughput_per_sec": 463085.8136263538
+    },
+    "disclosure": {
+      "count": 100000,
+      "max_us": 229.386,
+      "p50_us": 0.161,
+      "p90_us": 0.176,
+      "p99_us": 0.197,
+      "throughput_per_sec": 5697555.737193633
+    },
+    "dispatch": {
+      "count": 1501,
+      "max_us": 4467.468,
+      "p50_us": 47.543,
+      "p90_us": 69.777,
+      "p99_us": 273.985,
+      "throughput_per_sec": 16388.0598233841
+    },
+    "idempotency": {
+      "count": 100000,
+      "max_us": 426.884,
+      "p50_us": 2.487,
+      "p90_us": 2.667,
+      "p99_us": 3.149,
+      "throughput_per_sec": 375063.4222870502
+    },
+    "normalize": {
+      "count": 100000,
+      "max_us": 4161.19,
+      "p50_us": 32.395,
+      "p90_us": 33.419,
+      "p99_us": 60.49,
+      "throughput_per_sec": 28898.67291606711
+    }
+  },
+  "workload": {
+    "accepted": 1501,
+    "burst_wall_seconds": 4.597512919,
+    "duplicates_suppressed": 98499,
+    "end_to_end_events_per_sec": 21750.890484012147,
+    "events": 100000,
+    "observed_duplicate_ratio": 0.98499,
+    "rejected": 0,
+    "requested_duplicate_ratio": 0.985,
+    "unique_events": 1501
+  }
+}

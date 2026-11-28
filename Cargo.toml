@@ -1,0 +1,22 @@
+[package]
+name = "idempotent-telemetry-mesh-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Deterministic line-rate telemetry normalization, epoch-bucketed cryptographic idempotency, tiered durable WAL routing, and 180-byte Sub-GHz mesh framing"
+keywords = ["telemetry", "idempotency", "radio", "mesh", "embargo", "security"]
+categories = ["command-line-utilities", "network-programming"]
+readme = "README.md"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[[bin]]
+name = "telemetry-bridge"
+path = "src/bin/telemetry-bridge.rs"
+
+[[bin]]
+name = "mantra-bench"
+path = "src/bin/mantra-bench.rs"
