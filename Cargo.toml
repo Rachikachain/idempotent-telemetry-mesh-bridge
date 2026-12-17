@@ -2,7 +2,7 @@
 name = "idempotent-telemetry-mesh-bridge"
 version = "0.1.0"
 edition = "2021"
-license = "BUSL-1.1"
+license = "Apache-2.0"
 description = "Deterministic line-rate telemetry normalization, epoch-bucketed cryptographic idempotency, tiered durable WAL routing, and 180-byte Sub-GHz mesh framing"
 keywords = ["telemetry", "idempotency", "radio", "mesh", "embargo", "security"]
 categories = ["command-line-utilities", "network-programming"]
